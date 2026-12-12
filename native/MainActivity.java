@@ -11,6 +11,12 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(MediaPlugin.class);
     super.onCreate(savedInstanceState);
     keepRenderer();
+    getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+      @Override public void handleOnBackPressed() {
+        WebView w = getBridge().getWebView();
+        if (w.canGoBack()) w.goBack(); else moveTaskToBack(true);
+      }
+    });
   }
 
   @Override

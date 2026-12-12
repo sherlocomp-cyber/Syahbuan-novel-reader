@@ -191,6 +191,29 @@ public class MediaPlugin extends Plugin {
   }
 
   @PluginMethod
+  public void saveFile(PluginCall call) {
+    String name = call.getString("name", "backup.json");
+    String text = call.getString("text", "");
+    String type = call.getString("type", "text/plain");
+    try {
+      java.io.OutputStream out;
+      if (Build.VERSION.SDK_INT >= 29) {
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+        v.put(android.provider.MediaStore.Downloads.MIME_TYPE, type);
+        android.content.ContentResolver r = getContext().getContentResolver();
+        out = r.openOutputStream(r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v));
+      } else {
+        out = new java.io.FileOutputStream(new java.io.File(getContext().getExternalFilesDir(null), name));
+      }
+      try (java.io.OutputStream o = out) { o.write(text.getBytes("UTF-8")); }
+      call.resolve();
+    } catch (Exception e) {
+      call.reject(String.valueOf(e.getMessage()));
+    }
+  }
+
+  @PluginMethod
   public void hide(PluginCall call) {
     getContext().stopService(new Intent(getContext(), MediaService.class));
     call.resolve();
