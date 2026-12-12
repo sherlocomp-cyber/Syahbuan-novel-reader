@@ -21,22 +21,16 @@ jobs:
       - name: Terapkan perbaikan
         run: |
           git checkout -b debug/stabilisasi-1
-          mkdir -p /tmp/v www/vendor
-          (cd /tmp/v && npm i -s dompurify@3.1.6 @mozilla/readability@0.5.0)
-          cp /tmp/v/node_modules/dompurify/dist/purify.min.js /tmp/v/node_modules/@mozilla/readability/Readability.js www/vendor/
           cat > /tmp/fix.py <<'E'
           def sub(f,a,b):
               s=open(f).read(); assert s.count(a)==1,(f,a); open(f,'w').write(s.replace(a,b))
           I='www/index.html'
-          sub(I,'https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js','vendor/purify.min.js')
-          sub(I,'https://cdnjs.cloudflare.com/ajax/libs/readability/0.5.0/Readability.min.js','vendor/Readability.js')
           sub(I,'busy = true; renderTail("Memuat bab berikutnya…");','busy = true; renderTail("Memuat bab berikutnya…"); const my = pf;')
           sub(I,'const ch = await getChapter(last.next);\n    chs.push(ch);','const ch = await getChapter(last.next);\n    if(my !== pf){ busy = false; return; }\n    chs.push(ch);')
           sub(I,'}catch(e){ failed = true; renderTail("Berhenti: " + e.message); }','}catch(e){ if(my === pf){ failed = true; renderTail("Berhenti: " + e.message); } }')
           sub(I,'async function openChapter(url, off){','let openSeq = 0;\nasync function openChapter(url, off){\n  const seq = ++openSeq;')
           sub(I,'try{ mountFirst(await getChapter(url), off); }\n  catch(e){ showError(e.message, url); }','try{ const ch = await getChapter(url); if(seq === openSeq) mountFirst(ch, off); }\n  catch(e){ if(seq === openSeq) showError(e.message, url); }')
           sub(I,'function download(name, text, type){\n','function download(name, text, type){\n  if(NM){ NM.saveFile({name:name.replace(/[\\\\/:*?"<>|]+/g, "-"), text, type}).then(() => toast("Tersimpan di folder Download.")).catch(e => toast("Gagal menyimpan: " + e.message)); return; }\n')
-          sub('www/sw.js','"novel-v1", CORE = ["./",','"novel-v2", CORE = ["vendor/purify.min.js", "vendor/Readability.js", "./",')
           sub('native/MediaPlugin.java','  @PluginMethod\n  public void hide(','''  @PluginMethod
             public void saveFile(PluginCall call) {
               String name = call.getString("name", "backup.json");
@@ -75,21 +69,9 @@ jobs:
             public void onPause''')
           E
           python3 /tmp/fix.py
-          cat > HANDOFF.md <<'E'
-          # Handoff
-          Arsitektur: www/index.html (UI dan logika), www/tts-fix.js (tambalan TTS, disisipkan native/apply.sh), native/*.java, edge-tts-worker.js.
-          Status: tahap 1 ada di branch debug/stabilisasi-1, belum digabung ke main.
-          Berikutnya: uji Back dan Ekspor di HP, gabung ke main, lalu perbaiki ganti kecepatan/mesin saat diputar dan coba ulang Edge.
-          Belum diaudit: parser ebook dan Beranda.
-          E
-          cat > DEBUG_REPORT.md <<'E'
-          # Debug Report tahap 1
-          Diperbaiki: offline (library dibundel), balapan pemuatan bab (keduanya lulus tes Chromium); tombol Back dan ekspor di APK (belum diuji di HP).
-          Terbuka: ganti kecepatan/mesin baru berlaku di batch berikutnya; Edge tanpa coba ulang; tanpa audio focus; wake lock tetap saat jeda; tts-fix.js tidak ada di versi web; PDF.js masih dari CDN.
-          E
-          rm .github/workflows/apply-tahap1.yml.bak 2>/dev/null || true
-          git add www native HANDOFF.md DEBUG_REPORT.md
-          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 1: offline, balapan bab, tombol Back, ekspor di APK"
+          printf '# Handoff\nTahap 1 di branch debug/stabilisasi-1: balapan bab (lulus tes Chromium), tombol Back dan ekspor APK (belum diuji di HP).\nBerikutnya: uji di HP, gabung ke main, lalu ganti kecepatan/mesin saat diputar, coba ulang Edge, audio focus, wake lock saat jeda, tts-fix untuk web, audit parser ebook dan Beranda.\n' > HANDOFF.md
+          git add www native HANDOFF.md
+          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 1: balapan bab, tombol Back, ekspor di APK"
       - name: Tes build APK (tanpa rilis)
         run: |
           mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
