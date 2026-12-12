@@ -350,11 +350,12 @@ async function loadMore(force){
   const last = chs[chs.length - 1];
   if(!last.next){ renderTail(isBook(last.url) ? "Akhir buku." : "Tidak ada bab berikutnya. Jika seharusnya ada, isi selector Next di Pengaturan."); return; }
   if(chs.some(c => c.url === last.next)) return;
-  busy = true; renderTail("Memuat bab berikutnya…");
+  busy = true; renderTail("Memuat bab berikutnya…"); const my = pf;
   try{
     const ch = await getChapter(last.next);
+    if(my !== pf){ busy = false; return; }
     chs.push(ch); $("doc").insertBefore(sectionFor(ch), tail); renderTail(); prefetch(ch);
-  }catch(e){ failed = true; renderTail("Berhenti: " + e.message); }
+  }catch(e){ if(my === pf){ failed = true; renderTail("Berhenti: " + e.message); } }
   busy = false;
 }
 
@@ -398,12 +399,14 @@ function onScroll(){
 }
 
 /* ===== Buka bab & galat ===== */
+let openSeq = 0;
 async function openChapter(url, off){
+  const seq = ++openSeq;
   url = (url || "").trim();
   if(!/^https?:\/\//i.test(url) && !isBook(url)){ showError("URL harus diawali http:// atau https://", url); return; }
   skeleton();
-  try{ mountFirst(await getChapter(url), off); }
-  catch(e){ showError(e.message, url); }
+  try{ const ch = await getChapter(url); if(seq === openSeq) mountFirst(ch, off); }
+  catch(e){ if(seq === openSeq) showError(e.message, url); }
 }
 function start(url, off){ hideHome(); $("bar").classList.remove("url"); if(T.on) ttsStop(); if(AS.on) asStop(); trail = [url.trim()]; return openChapter(url, off); }
 
@@ -429,6 +432,7 @@ function showError(msg, url){
 /* ===== Helper DOM, unduh ===== */
 function h(tag, cls, text){ const e = document.createElement(tag); if(cls) e.className = cls; if(text != null) e.textContent = text; return e; }
 function download(name, text, type){
+  if(NM){ NM.saveFile({name:name.replace(/[\\/:*?"<>|]+/g, "-"), text, type}).then(() => toast("Tersimpan di folder Download.")).catch(e => toast("Gagal menyimpan: " + e.message)); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type}));
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
