@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: debug/stabilisasi-1
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -18,60 +20,22 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Terapkan perbaikan
+      - name: Terapkan tahap 2
         run: |
-          git checkout -b debug/stabilisasi-1
-          cat > /tmp/fix.py <<'E'
+          cat > /tmp/s2.py <<'E'
           def sub(f,a,b):
               s=open(f).read(); assert s.count(a)==1,(f,a); open(f,'w').write(s.replace(a,b))
           I='www/index.html'
-          sub(I,'busy = true; renderTail("Memuat bab berikutnya…");','busy = true; renderTail("Memuat bab berikutnya…"); const my = pf;')
-          sub(I,'const ch = await getChapter(last.next);\n    chs.push(ch);','const ch = await getChapter(last.next);\n    if(my !== pf){ busy = false; return; }\n    chs.push(ch);')
-          sub(I,'}catch(e){ failed = true; renderTail("Berhenti: " + e.message); }','}catch(e){ if(my === pf){ failed = true; renderTail("Berhenti: " + e.message); } }')
-          sub(I,'async function openChapter(url, off){','let openSeq = 0;\nasync function openChapter(url, off){\n  const seq = ++openSeq;')
-          sub(I,'try{ mountFirst(await getChapter(url), off); }\n  catch(e){ showError(e.message, url); }','try{ const ch = await getChapter(url); if(seq === openSeq) mountFirst(ch, off); }\n  catch(e){ if(seq === openSeq) showError(e.message, url); }')
-          sub(I,'function download(name, text, type){\n','function download(name, text, type){\n  if(NM){ NM.saveFile({name:name.replace(/[\\\\/:*?"<>|]+/g, "-"), text, type}).then(() => toast("Tersimpan di folder Download.")).catch(e => toast("Gagal menyimpan: " + e.message)); return; }\n')
-          sub('native/MediaPlugin.java','  @PluginMethod\n  public void hide(','''  @PluginMethod
-            public void saveFile(PluginCall call) {
-              String name = call.getString("name", "backup.json");
-              String text = call.getString("text", "");
-              String type = call.getString("type", "text/plain");
-              try {
-                java.io.OutputStream out;
-                if (Build.VERSION.SDK_INT >= 29) {
-                  android.content.ContentValues v = new android.content.ContentValues();
-                  v.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
-                  v.put(android.provider.MediaStore.Downloads.MIME_TYPE, type);
-                  android.content.ContentResolver r = getContext().getContentResolver();
-                  out = r.openOutputStream(r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v));
-                } else {
-                  out = new java.io.FileOutputStream(new java.io.File(getContext().getExternalFilesDir(null), name));
-                }
-                try (java.io.OutputStream o = out) { o.write(text.getBytes("UTF-8")); }
-                call.resolve();
-              } catch (Exception e) {
-                call.reject(String.valueOf(e.getMessage()));
-              }
-            }
-
-            @PluginMethod
-            public void hide(''')
-          sub('native/MainActivity.java','    keepRenderer();\n  }\n\n  @Override\n  public void onPause','''    keepRenderer();
-              getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-                @Override public void handleOnBackPressed() {
-                  WebView w = getBridge().getWebView();
-                  if (w.canGoBack()) w.goBack(); else moveTaskToBack(true);
-                }
-              });
-            }
-
-            @Override
-            public void onPause''')
+          sub(I,'const fail = e => { if(my !== T.tok || !T.on) return; T.edgeOff = true;','let failed1 = false;\n  const fail = e => { if(failed1 || my !== T.tok || !T.on) return; failed1 = true; if(!T.eretry){ T.eretry = 1; setTimeout(() => { if(my === T.tok && T.on) say(); }, 1500); return; } T.eretry = 0; T.edgeOff = true;')
+          sub(I,'au.onplaying = () => { T.msg = "Edge";','au.onplaying = () => { T.eretry = 0; T.msg = "Edge";')
+          sub(I,'</body>','<script>\n["trate","tvoice","teng","tev"].forEach(id => $(id).addEventListener("change", () => { if(T.on){ T.tok++; speechSynthesis.cancel(); T.on = true; say(); } }));\n</script>\n<script src="tts-fix.js"></script>\n</body>')
+          sub('www/sw.js','CORE = ["./",','CORE = ["tts-fix.js", "./",')
+          sub('native/MediaService.java','if (wl != null && !wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L);','if (wl != null) { if (pl && !wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L); else if (!pl && wl.isHeld()) wl.release(); }')
           E
-          python3 /tmp/fix.py
-          printf '# Handoff\nTahap 1 di branch debug/stabilisasi-1: balapan bab (lulus tes Chromium), tombol Back dan ekspor APK (belum diuji di HP).\nBerikutnya: uji di HP, gabung ke main, lalu ganti kecepatan/mesin saat diputar, coba ulang Edge, audio focus, wake lock saat jeda, tts-fix untuk web, audit parser ebook dan Beranda.\n' > HANDOFF.md
+          python3 /tmp/s2.py
+          printf '# Handoff\nBranch debug/stabilisasi-1.\nTahap 1: balapan bab, tombol Back, ekspor APK.\nTahap 2: ganti kecepatan/suara/mesin langsung berlaku, Edge coba ulang sekali, wake lock dilepas saat jeda, tts-fix juga di web.\nBelum diuji di HP: Back, ekspor, TTS, latar belakang, notifikasi.\nTerbuka: audio focus, audit parser ebook dan Beranda, PDF.js bila masih dari CDN.\n' > HANDOFF.md
           git add www native HANDOFF.md
-          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 1: balapan bab, tombol Back, ekspor di APK"
+          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 2: perbaikan TTS dan wake lock"
       - name: Tes build APK (tanpa rilis)
         run: |
           mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
@@ -83,9 +47,9 @@ jobs:
           cd android && ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: apk-uji-tahap1
+          name: apk-uji-tahap2
           path: android/app/build/outputs/apk/debug/app-debug.apk
       - name: Push branch bila build berhasil
         run: |
           git checkout -- www
-          git push -f origin debug/stabilisasi-1
+          git push origin HEAD:debug/stabilisasi-1
