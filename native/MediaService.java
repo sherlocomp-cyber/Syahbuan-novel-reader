@@ -81,7 +81,7 @@ public class MediaService extends Service {
   void render(String t, String x, boolean pl, boolean fg) {
     lastT = t;
     lastX = x;
-    if (wl != null && !wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L);
+    if (wl != null) { if (pl && !wl.isHeld()) wl.acquire(6 * 60 * 60 * 1000L); else if (!pl && wl.isHeld()) wl.release(); }
     ms.setMetadata(new MediaMetadata.Builder()
       .putString(MediaMetadata.METADATA_KEY_TITLE, t)
       .putString(MediaMetadata.METADATA_KEY_ARTIST, x).build());

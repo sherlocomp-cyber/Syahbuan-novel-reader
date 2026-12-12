@@ -1586,11 +1586,12 @@ function edgeGet(text){
 function edgeSay(s, my){
   T.msg = "Edge memuat…"; ttsMark(s.range); ttsInfo(); mediaChk();
   const au = EDGE.au, nx = T.list[T.i + 1];
-  const fail = e => { if(my !== T.tok || !T.on) return; T.edgeOff = true; T.msg = ""; toast("Suara Edge gagal (" + ((e && e.message) || "tidak bisa diputar") + "), memakai suara perangkat."); say(); };
+  let failed1 = false;
+  const fail = e => { if(failed1 || my !== T.tok || !T.on) return; failed1 = true; if(!T.eretry){ T.eretry = 1; setTimeout(() => { if(my === T.tok && T.on) say(); }, 1500); return; } T.eretry = 0; T.edgeOff = true; T.msg = ""; toast("Suara Edge gagal (" + ((e && e.message) || "tidak bisa diputar") + "), memakai suara perangkat."); say(); };
   edgeGet(s.text).then(u => {
     if(my !== T.tok || !T.on) return;
     au.onended = () => { if(my === T.tok && T.on){ T.i++; say(); } };
-    au.onerror = fail; au.src = u; au.onplaying = () => { T.msg = "Edge"; ttsInfo(); }; return au.play();
+    au.onerror = fail; au.src = u; au.onplaying = () => { T.eretry = 0; T.msg = "Edge"; ttsInfo(); }; return au.play();
   }).catch(fail);
   if(nx) edgeGet(nx.text).catch(() => {});   // siapkan kalimat berikutnya agar tanpa jeda
 }
@@ -1710,5 +1711,9 @@ function installCard(){
 /* script ini dimuat setelah beranda pertama dirender, jadi render ulang agar kartu pasang muncul */
 try{ if($("home").classList.contains("on")) renderHome(); }catch(e){}
 </script>
+<script>
+["trate","tvoice","teng","tev"].forEach(id => $(id).addEventListener("change", () => { if(T.on){ T.tok++; speechSynthesis.cancel(); T.on = true; say(); } }));
+</script>
+<script src="tts-fix.js"></script>
 </body>
 </html>
