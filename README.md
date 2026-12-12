@@ -24,7 +24,7 @@ Aplikasi tidak bisa menyambung langsung ke layanan Edge TTS (butuh header khusus
 7. Klik **Deploy** di kanan atas, lalu **Save and deploy** bila diminta.
 8. Salin alamat Worker, bentuknya `https://edge-tts.NAMAMU.workers.dev`.
 9. Tes di browser: buka alamat itu ditambah `/?text=Halo apa kabar&voice=id-ID-ArdiNeural`. Harus terdengar suara atau terunduh file mp3.
-10. Di aplikasi: mulai TTS (ikon speaker) > ikon pengaturan suara > Mesin suara: Microsoft Edge (online) > tempel alamat Worker (tanpa `/?text=...`) > pilih suara (Ardi atau Gadis untuk bahasa Indonesia).
+10. Di aplikasi: buka satu bab > **Dengar** > ikon pengaturan suara > Mesin suara: Microsoft Edge (online) > tempel alamat Worker (tanpa `/?text=...`) > pilih suara (Ardi atau Gadis untuk bahasa Indonesia).
 11. Opsional: isi `EDGE_URL_DEFAULT` di `www/index.html` dengan alamat Worker, commit, agar tidak perlu mengetik lagi.
 
 Masalah umum:
