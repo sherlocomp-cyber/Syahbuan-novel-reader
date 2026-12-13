@@ -8,18 +8,34 @@ permissions:
   contents: write
   actions: write
 jobs:
-  merge:
+  apply:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0
-      - name: Gabung ke main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Terapkan tahap 3
         run: |
-          git config user.name github-actions
-          git config user.email actions@github.com
-          git merge --no-ff origin/debug/stabilisasi-1 -m "Gabung stabilisasi tahap 1 dan 2"
+          cat > /tmp/s3.py <<'E'
+          def sub(f,a,b):
+              s=open(f).read(); assert s.count(a)==1,(f,a); open(f,'w').write(s.replace(a,b))
+          I='www/index.html'
+          sub(I,'const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";','const PDFJS = "vendor/";')
+          sub(I,'getDocument({data:new Uint8Array(buf)})','getDocument({data:new Uint8Array(buf), isEvalSupported:false})')
+          sub(I,'PDF.js gagal dimuat. Sambungkan internet untuk membuka PDF.','PDF.js gagal dimuat. Muat ulang aplikasi lalu coba lagi.')
+          sub(I,'[...p.getElementsByTagNameNS("*", "t")].map(n => n.textContent).join("").trim()','[...p.getElementsByTagNameNS("*", "*")].map(n => n.localName === "t" ? n.textContent : (n.localName === "br" || (n.localName === "tab" && n.parentNode.localName === "r")) ? " " : "").join("").trim()')
+          sub('www/sw.js','"novel-v2", CORE = [','"novel-v3", CORE = ["vendor/pdf.min.js", "vendor/pdf.worker.min.js", ')
+          E
+          python3 /tmp/s3.py
+          mkdir -p /tmp/v
+          (cd /tmp/v && npm i --ignore-scripts --omit=optional pdfjs-dist@3.11.174)
+          cp /tmp/v/node_modules/pdfjs-dist/build/pdf.min.js /tmp/v/node_modules/pdfjs-dist/build/pdf.worker.min.js www/vendor/
+          printf '# Handoff\nSemua tahap ada di main.\nTahap 1: balapan bab, tombol Back, ekspor APK.\nTahap 2: ganti kecepatan/suara langsung berlaku, Edge coba ulang, wake lock dilepas saat jeda, tts-fix di web.\nTahap 3: PDF.js dibundel (PDF bisa offline), eval PDF dimatikan (keamanan), jeda baris DOCX.\nBelum diuji di perangkat: TTS, latar belakang, Back, ekspor.\nTerbuka: audio focus (APK).\n' > HANDOFF.md
+          git add www HANDOFF.md
+          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 3: PDF offline dan aman, teks DOCX"
           git push origin HEAD:main
       - name: Jalankan Pages dan Build APK
         env:
