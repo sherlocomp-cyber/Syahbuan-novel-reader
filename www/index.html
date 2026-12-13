@@ -815,7 +815,7 @@ function say(){
   if(NM){ dlog("mesin: perangkat (native)"); nativeSay(s, ++T.tok); return; }
   dlog("mesin: speechSynthesis web");
   const u = new SpeechSynthesisUtterance(s.text), my = ++T.tok, v = pickVoice();
-  if(v){ u.voice = v; u.lang = v.lang; } else if(!S.voiceSet) u.lang = "en-US";
+  if(v){ u.voice = v; u.lang = v.lang.replace("_", "-"); } else u.lang = ttsLang();
   u.rate = S.rate; ttsMark(s.range); ttsInfo();
   u.onend = () => { if(my === T.tok && T.on){ T.retried = false; T.i++; say(); } };
   u.onerror = e => {
@@ -1606,7 +1606,14 @@ $("teu").onchange = e => { S.edgeUrl = e.target.value.trim(); T.edgeOff = false;
 
 /* ===== Native Android: TTS bawaan perangkat + notifikasi pemutar ===== */
 let mediaOn = false, mediaT = "", askP = null;
-const detectLang = t => ((t.match(/\b(the|and|was|his|her|that|with|you|had)\b/gi) || []).length >= 2 ? "en-US" : "id-ID");
+function ttsLang(){   // satu bahasa per bab, dinilai dari ratusan kalimat, bukan dari beberapa kalimat pendek
+  if(T.langFor !== T.sec){
+    const t = T.list.slice(Math.max(0, T.i - 150), T.i + 150).map(x => x.text).join(" "), n = re => (t.match(re) || []).length;
+    T.lang = n(/\b(yang|dan|itu|ini|dengan|tidak|dari|aku|dia|untuk)\b/gi) > n(/\b(the|and|was|his|her|that|with|you|had|to|of|it|he|she)\b/gi) ? "id-ID" : "en-US";
+    T.langFor = T.sec;
+  }
+  return T.lang;
+}
 async function mediaSync(){
   if(!NM) return;
   if(!T.on && !T.list.length){ if(mediaOn){ mediaOn = false; NM.hide().catch(() => {}); } return; }
@@ -1627,8 +1634,7 @@ function nativeSay(s, my){
   const a = T.i, b = Math.min(T.list.length, a + Q_FIRST);
   T.q = {tok:my, end:b, over:false};
   clearTimeout(T.wd); T.wd = setTimeout(() => { if(my === T.tok && T.on && T.msg === "Perangkat memulai…") toast("Belum ada suara dari mesin HP. Cek volume media, atau pasang Google Speech Services."); }, 6000);
-  const sample = T.list.slice(a, a + 5).map(x => x.text).join(" ");
-  NM.speakQueue({items:qItems(a, b), lang:detectLang(sample), rate:S.rate, flush:true}).then(() => dlog("antrean " + a + "-" + b + " diterima mesin")).catch(e => {
+  NM.speakQueue({items:qItems(a, b), lang:ttsLang(), rate:S.rate, flush:true}).then(() => dlog("antrean " + a + "-" + b + " diterima mesin")).catch(e => {
     dlog("speak GAGAL: " + ((e && e.message) || JSON.stringify(e)));
     if(my === T.tok && T.on){ T.on = false; T.msg = ""; ttsUI(); toast("TTS perangkat gagal: " + ((e && e.message) || e)); }
   });
