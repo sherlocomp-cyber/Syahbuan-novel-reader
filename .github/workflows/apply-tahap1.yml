@@ -14,28 +14,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Terapkan tahap 3
+      - name: Perbaiki bahasa TTS perangkat
         run: |
-          cat > /tmp/s3.py <<'E'
-          def sub(f,a,b):
-              s=open(f).read(); assert s.count(a)==1,(f,a); open(f,'w').write(s.replace(a,b))
-          I='www/index.html'
-          sub(I,'const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";','const PDFJS = "vendor/";')
-          sub(I,'getDocument({data:new Uint8Array(buf)})','getDocument({data:new Uint8Array(buf), isEvalSupported:false})')
-          sub(I,'PDF.js gagal dimuat. Sambungkan internet untuk membuka PDF.','PDF.js gagal dimuat. Muat ulang aplikasi lalu coba lagi.')
-          sub(I,'[...p.getElementsByTagNameNS("*", "t")].map(n => n.textContent).join("").trim()','[...p.getElementsByTagNameNS("*", "*")].map(n => n.localName === "t" ? n.textContent : (n.localName === "br" || (n.localName === "tab" && n.parentNode.localName === "r")) ? " " : "").join("").trim()')
-          sub('www/sw.js','"novel-v2", CORE = [','"novel-v3", CORE = ["vendor/pdf.min.js", "vendor/pdf.worker.min.js", ')
+          cat > /tmp/s5.py <<'E'
+          p='www/index.html'; s=open(p).read()
+          def sub(a,b):
+              global s
+              assert s.count(a)==1,a; s=s.replace(a,b)
+          i=s.index('const detectLang = '); j=s.index('\n',i)
+          s=s[:i]+r'''function ttsLang(){   // satu bahasa per bab, dinilai dari ratusan kalimat, bukan dari beberapa kalimat pendek
+            if(T.langFor !== T.sec){
+              const t = T.list.slice(Math.max(0, T.i - 150), T.i + 150).map(x => x.text).join(" "), n = re => (t.match(re) || []).length;
+              T.lang = n(/\b(yang|dan|itu|ini|dengan|tidak|dari|aku|dia|untuk)\b/gi) > n(/\b(the|and|was|his|her|that|with|you|had|to|of|it|he|she)\b/gi) ? "id-ID" : "en-US";
+              T.langFor = T.sec;
+            }
+            return T.lang;
+          }'''+s[j:]
+          sub('lang:detectLang(sample)','lang:ttsLang()')
+          sub('  const sample = T.list.slice(a, a + 5).map(x => x.text).join(" ");\n','')
+          sub('if(v){ u.voice = v; u.lang = v.lang; } else if(!S.voiceSet) u.lang = "en-US";','if(v){ u.voice = v; u.lang = v.lang.replace("_", "-"); } else u.lang = ttsLang();')
+          open(p,'w').write(s)
           E
-          python3 /tmp/s3.py
-          mkdir -p /tmp/v
-          (cd /tmp/v && npm i --ignore-scripts --omit=optional pdfjs-dist@3.11.174)
-          cp /tmp/v/node_modules/pdfjs-dist/build/pdf.min.js /tmp/v/node_modules/pdfjs-dist/build/pdf.worker.min.js www/vendor/
-          printf '# Handoff\nSemua tahap ada di main.\nTahap 1: balapan bab, tombol Back, ekspor APK.\nTahap 2: ganti kecepatan/suara langsung berlaku, Edge coba ulang, wake lock dilepas saat jeda, tts-fix di web.\nTahap 3: PDF.js dibundel (PDF bisa offline), eval PDF dimatikan (keamanan), jeda baris DOCX.\nBelum diuji di perangkat: TTS, latar belakang, Back, ekspor.\nTerbuka: audio focus (APK).\n' > HANDOFF.md
-          git add www HANDOFF.md
-          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Stabilisasi tahap 3: PDF offline dan aman, teks DOCX"
+          python3 /tmp/s5.py
+          git add www
+          git -c user.name=github-actions -c user.email=actions@github.com commit -m "Perbaiki TTS perangkat yang kadang pindah ke bahasa Indonesia"
           git push origin HEAD:main
       - name: Jalankan Pages dan Build APK
         env:
